@@ -1,0 +1,593 @@
+================================================================================
+SPRING BOOT CUSTOMER SERVICE - COMPLETE CODE
+================================================================================
+
+=== PROJECT STRUCTURE ===
+customer-service/
+├── pom.xml
+├── src/
+│   └── main/
+│       ├── java/
+│       │   └── com/
+│       │       └── spring/
+│       │           └── customer/
+│       │               ├── CustomerApplication.java
+│       │               ├── controller/
+│       │               │   └── CustomerController.java
+│       │               ├── dto/
+│       │               │   └── LoginRequest.java
+│       │               ├── model/
+│       │               │   └── Customer.java
+│       │               ├── repository/
+│       │               │   └── CustomerRepository.java
+│       │               └── service/
+│       │                   └── CustomerService.java
+│       └── resources/
+│           └── application.properties
+
+================================================================================
+=== POM.XML (Maven Configuration) ===
+================================================================================
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<parent>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-parent</artifactId>
+		<version>3.1.5</version>
+		<relativePath/> <!-- lookup parent from repository -->
+	</parent>
+	<groupId>com.spring</groupId>
+	<artifactId>customer</artifactId>
+	<version>0.0.1-SNAPSHOT</version>
+	<name>customer</name>
+	<description>Customer management service for Spring Boot</description>
+	<url/>
+	<licenses>
+		<license/>
+	</licenses>
+	<developers>
+		<developer/>
+	</developers>
+	<scm>
+		<connection/>
+		<developerConnection/>
+		<tag/>
+		<url/>
+	</scm>
+	<properties>
+		<java.version>17</java.version>
+		<spring-cloud.version>2022.0.4</spring-cloud.version>
+	</properties>
+	<dependencies>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-jpa</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-web</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.cloud</groupId>
+			<artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.cloud</groupId>
+			<artifactId>spring-cloud-starter-openfeign</artifactId>
+		</dependency>
+		
+		<dependency>
+			<groupId>io.springfox</groupId>
+			<artifactId>springfox-swagger2</artifactId>
+			<version>3.0.0</version>
+		</dependency>
+
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>2.2.0</version> <!-- Check for latest version -->
+		</dependency>
+
+		<dependency>
+			<groupId>com.h2database</groupId>
+			<artifactId>h2</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.projectlombok</groupId>
+			<artifactId>lombok</artifactId>
+			<optional>true</optional>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.springframework.cloud</groupId>
+				<artifactId>spring-cloud-dependencies</artifactId>
+				<version>${spring-cloud.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+			</plugin>
+			<plugin>
+				<groupId>org.springframework.boot</groupId>
+				<artifactId>spring-boot-maven-plugin</artifactId>
+				<configuration>
+					<excludes>
+						<exclude>
+							<groupId>org.projectlombok</groupId>
+							<artifactId>lombok</artifactId>
+						</exclude>
+					</excludes>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+
+</project>
+
+================================================================================
+=== APPLICATION.PROPERTIES (Configuration) ===
+================================================================================
+spring.application.name=customer
+
+# Server port
+server.port=8084
+
+# H2 Database configuration
+spring.datasource.url=jdbc:h2:mem:customerdb
+spring.datasource.driverClassName=org.h2.Driver
+spring.datasource.username=sa
+spring.datasource.password=
+spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
+spring.jpa.hibernate.ddl-auto=update
+
+# Enable H2 console
+spring.h2.console.enabled=true
+spring.h2.console.path=/h2-console
+
+# Eureka Client configuration
+eureka.client.service-url.defaultZone=http://localhost:8761/eureka/
+eureka.instance.prefer-ip-address=true
+
+# Logging level (optional)
+logging.level.org.springframework=INFO
+
+================================================================================
+=== CUSTOMER APPLICATION (Main Class) ===
+================================================================================
+package com.spring.customer;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
+
+@SpringBootApplication
+@EnableDiscoveryClient
+public class CustomerApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(CustomerApplication.class, args);
+    }
+}
+
+================================================================================
+=== CUSTOMER MODEL (Entity) ===
+================================================================================
+package com.spring.customer.model;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "customers")
+public class Customer {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "consumer_id")
+    private int consumerId;
+    
+    private String title;
+
+    @Column(name = "customer_name")
+    private String customerName;
+    
+    private String email;
+    
+    @Column(name = "mobile_number")
+    private String mobileNumber;
+    
+    private String password;
+    
+
+    @Column(name = "status", columnDefinition = "BOOLEAN DEFAULT TRUE")
+    private boolean status = true;
+
+    
+
+    public Customer() {}
+    
+    public Customer(int consumerid, String title, String customerName, String email,
+                    String mobileNumber, int userId, String password, boolean status) {
+        this.consumerId = consumerid;
+        this.title = title;
+        this.customerName = customerName;
+        this.email = email;
+        this.mobileNumber = mobileNumber;
+        this.password = password;
+        this.status = status;
+    }
+
+	public int getConsumerId() {
+		return consumerId;
+	}
+
+	public void setConsumerId(int consumerId) {
+		this.consumerId = consumerId;
+	}
+
+	public String getTitle() {
+		return title;
+	}
+
+	public void setTitle(String title) {
+		this.title = title;
+	}
+
+	public String getCustomerName() {
+		return customerName;
+	}
+
+	public void setCustomerName(String customerName) {
+		this.customerName = customerName;
+	}
+
+	public String getEmail() {
+		return email;
+	}
+
+	public void setEmail(String email) {
+		this.email = email;
+	}
+
+	public String getMobileNumber() {
+		return mobileNumber;
+	}
+
+	public void setMobileNumber(String mobileNumber) {
+		this.mobileNumber = mobileNumber;
+	}
+
+	public String getPassword() {
+		return password;
+	}
+
+	public void setPassword(String password) {
+		this.password = password;
+	}
+
+	public boolean isStatus() {
+		return status;
+	}
+
+	public void setStatus(boolean status) {
+		this.status = status;
+	}
+}
+
+================================================================================
+=== LOGIN REQUEST DTO (Data Transfer Object) ===
+================================================================================
+package com.spring.customer.dto;
+
+public class LoginRequest {
+    private String email;
+    private String password;
+
+    // Getters and setters
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+}
+
+================================================================================
+=== CUSTOMER REPOSITORY (Data Access Layer) ===
+================================================================================
+package com.spring.customer.repository;
+
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import com.spring.customer.model.Customer;
+
+@Repository
+public interface CustomerRepository extends JpaRepository<Customer, Integer> {
+	Optional<Customer> findByEmailAndPassword(String email,String password);
+	Optional<Customer> findCustomerByEmail(String email);
+}
+
+================================================================================
+=== CUSTOMER SERVICE (Business Logic Layer) ===
+================================================================================
+package com.spring.customer.service;
+
+import java.util.List;
+
+import java.util.Optional;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.spring.customer.model.Customer;
+import com.spring.customer.repository.CustomerRepository;
+
+@Service
+public class CustomerService {
+	
+	@Autowired
+	private CustomerRepository customerRepository;
+	
+	public List<Customer> getCustomers() {
+		return customerRepository.findAll();
+	}
+	
+	public Optional<Customer> getCustomerById(int id) {
+		return customerRepository.findById(id);
+	}
+	
+	public Customer createCustomer(Customer customer) {
+		return customerRepository.save(customer);
+	}
+	
+
+	public Customer updateCustomer(int id, Customer updatedCustomer) {
+	        return customerRepository.findById(id).map(customer -> {
+	            customer.setTitle(updatedCustomer.getTitle());
+	            customer.setCustomerName(updatedCustomer.getCustomerName());
+	            customer.setEmail(updatedCustomer.getEmail());
+	            customer.setMobileNumber(updatedCustomer.getMobileNumber());
+	            customer.setPassword(updatedCustomer.getPassword());
+	            return customerRepository.save(customer);
+	        }).orElse(null);
+	    }
+	
+	public void deleteCustomerById(int customerId) {
+		customerRepository.deleteById(customerId);
+	}
+	
+	public Optional<Customer> loginCustomer(String email, String password) {
+        return customerRepository.findByEmailAndPassword(email, password);
+    }
+	
+	public Optional<Customer> getCustomerByEmail(String email) {
+		return customerRepository.findCustomerByEmail(email);
+	}
+}
+
+================================================================================
+=== CUSTOMER CONTROLLER (REST API Layer) ===
+================================================================================
+package com.spring.customer.controller;
+
+import com.spring.customer.dto.LoginRequest;
+import com.spring.customer.model.Customer;
+import com.spring.customer.repository.CustomerRepository;
+import com.spring.customer.service.CustomerService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api/customers")
+@CrossOrigin(origins = "http://localhost:4200")
+public class CustomerController {
+
+	@Autowired
+    private CustomerService customerService;
+	@Autowired
+	CustomerRepository customerRepository;
+
+    public CustomerController(CustomerService customerService) {
+        this.customerService = customerService;
+    }
+
+    // Get all customers
+    @GetMapping
+    public List<Customer> getAllCustomers() {
+        return customerService.getCustomers();
+    }
+
+    // Get customer by ID
+    @GetMapping("/{id}")
+    public Optional<Customer> getCustomerById(@PathVariable int id) {
+        return customerService.getCustomerById(id);
+    }
+
+    // Create a new customer
+    @PostMapping("/register")
+    public Customer createCustomer(@RequestBody Customer customer) {
+        return customerService.createCustomer(customer);
+    }
+    
+    @PutMapping("/{id}")
+    public ResponseEntity<Customer> updateCustomer(@PathVariable int id, @RequestBody Customer updatedCustomer) {
+        Customer customer = customerService.updateCustomer(id, updatedCustomer);
+        if (customer != null) {
+            return ResponseEntity.ok(customer);
+        } else {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+
+    // Delete customer by ID
+    @DeleteMapping("/{id}")
+    public void deleteCustomer(@PathVariable int id) {
+        customerService.deleteCustomerById(id);
+    }
+    
+    @PostMapping("/login")
+    public Optional<Customer> loginCustomer(@RequestBody LoginRequest loginRequest) {
+    	System.out.println("Login attempt received");
+        String email = loginRequest.getEmail();
+        String password = loginRequest.getPassword();
+        return customerService.loginCustomer(email, password);
+    }
+}
+
+================================================================================
+=== API ENDPOINTS SUMMARY ===
+================================================================================
+
+Base URL: http://localhost:8084/api/customers
+
+1. GET /api/customers
+   - Description: Get all customers
+   - Response: List of Customer objects
+
+2. GET /api/customers/{id}
+   - Description: Get customer by ID
+   - Parameters: id (path parameter)
+   - Response: Customer object or empty
+
+3. POST /api/customers/register
+   - Description: Register a new customer
+   - Request Body: Customer object (JSON)
+   - Response: Created Customer object
+
+4. PUT /api/customers/{id}
+   - Description: Update customer by ID
+   - Parameters: id (path parameter)
+   - Request Body: Customer object (JSON)
+   - Response: Updated Customer object or 404 Not Found
+
+5. DELETE /api/customers/{id}
+   - Description: Delete customer by ID
+   - Parameters: id (path parameter)
+   - Response: No content
+
+6. POST /api/customers/login
+   - Description: Customer login
+   - Request Body: LoginRequest object (JSON with email and password)
+   - Response: Customer object if login successful, empty if not
+
+================================================================================
+=== SAMPLE JSON REQUESTS ===
+================================================================================
+
+--- Customer Registration ---
+POST /api/customers/register
+Content-Type: application/json
+
+{
+  "title": "Mr",
+  "customerName": "John Doe",
+  "email": "john.doe@example.com",
+  "mobileNumber": "1234567890",
+  "password": "password123",
+  "status": true
+}
+
+--- Customer Login ---
+POST /api/customers/login
+Content-Type: application/json
+
+{
+  "email": "john.doe@example.com",
+  "password": "password123"
+}
+
+--- Customer Update ---
+PUT /api/customers/1
+Content-Type: application/json
+
+{
+  "title": "Mr",
+  "customerName": "John Smith",
+  "email": "john.smith@example.com",
+  "mobileNumber": "0987654321",
+  "password": "newpassword123",
+  "status": true
+}
+
+================================================================================
+=== HOW TO RUN THE PROJECT ===
+================================================================================
+
+1. Prerequisites:
+   - Java 17 or higher
+   - Maven 3.6 or higher
+
+2. Navigate to project directory:
+   cd customer-service
+
+3. Clean and compile:
+   mvn clean compile
+
+4. Run the application:
+   mvn spring-boot:run
+
+5. Access points:
+   - API: http://localhost:8084/api/customers
+   - H2 Console: http://localhost:8084/h2-console
+   - Swagger UI: http://localhost:8084/swagger-ui.html
+
+6. H2 Database Connection:
+   - JDBC URL: jdbc:h2:mem:customerdb
+   - Username: sa
+   - Password: (leave empty)
+
+================================================================================
+=== FEATURES ===
+================================================================================
+
+- RESTful API for customer management
+- H2 in-memory database
+- JPA/Hibernate for data persistence
+- Spring Boot auto-configuration
+- Eureka client for service discovery
+- CORS enabled for Angular frontend (localhost:4200)
+- Swagger/OpenAPI documentation
+- Customer registration and login functionality
+- Full CRUD operations for customers
+
+================================================================================
+END OF FILE
+================================================================================
